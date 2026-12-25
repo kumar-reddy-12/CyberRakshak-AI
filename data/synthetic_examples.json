@@ -1,0 +1,10 @@
+[
+  {"id":"S01","language":"English","text":"Your bank account will be suspended immediately. Share your OTP. http://bank-review.example","expected":"HIGH"},
+  {"id":"S02","language":"English","text":"See you at the library at 3pm.","expected":"FEW INDICATORS"},
+  {"id":"S03","language":"English","text":"Never share your OTP.","expected":"FEW INDICATORS"},
+  {"id":"S04","language":"English","text":"Provide your OTP. Pay a registration fee.","expected":"MODERATE"},
+  {"id":"S05","language":"Telugu","text":"OTP ఇవ్వండి. వెంటనే","expected":"MODERATE"},
+  {"id":"S06","language":"Tamil","text":"OTP அனுப்பவும். உடனே","expected":"MODERATE"},
+  {"id":"S07","language":"Hindi","text":"OTP भेजें। तुरंत","expected":"MODERATE"},
+  {"id":"S08","language":"English","text":"https://example.test","expected":"FEW INDICATORS"}
+]
