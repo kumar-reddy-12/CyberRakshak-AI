@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.streamlit/secrets.toml
+*.wav
+*.mp3
+coverage*
+live_api_test_report.json
+cyberrakshak_report.json
