@@ -1,10 +1,12 @@
 import json
 import os
+from hmac import compare_digest
 from dotenv import load_dotenv
 import streamlit as st
 from cyberrakshak.engine import assess, ACTIONS, LANGUAGES, MAX_TEXT
 from cyberrakshak.sarvam import SarvamClient, SarvamError
 from cyberrakshak.diagnostics import run_diagnostics
+from cyberrakshak.demo_access import GLOBAL_DEMO_BUDGET, SessionBudget, demo_configuration
 
 load_dotenv()
 st.set_page_config(page_title="CyberRakshak AI", page_icon="🛡️", layout="wide", initial_sidebar_state="expanded")
@@ -19,11 +21,41 @@ h1 {letter-spacing:-.05em;}
 </style>
 """, unsafe_allow_html=True)
 
+def read_demo_key():
+    names = ("CYBERRAKSHAK_PUBLIC_DEMO", "CYBERRAKSHAK_DEMO_API_KEY")
+    config = {name: os.environ[name] for name in names if name in os.environ}
+    try:
+        for name in names:
+            if name not in config:
+                config[name] = st.secrets.get(name, "")
+    except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+        pass
+    return demo_configuration(config)
+
+demo_key = read_demo_key()
+budget = GLOBAL_DEMO_BUDGET
+if "demo_usage" not in st.session_state:
+    st.session_state["demo_usage"] = SessionBudget()
+usage = st.session_state["demo_usage"]
+
+def reset_live_results():
+    for name in ("diagnostics", "diagnostics_consent", "ai_result", "advice_audio",
+                 "text_consent", "tts_consent", "audio_consent"):
+        st.session_state.pop(name, None)
+
+def switch_mode():
+    reset_live_results()
+    # Do not retain a personal key when switching to shared demo.
+    st.session_state.pop("api_key_input", None)
+
 def clear_session():
-    # Run as a widget callback, before Streamlit rebuilds the widgets.
-    # Explicitly blank text/password fields; rotate the recording widget identity.
+    # Clear personal content and consent, not the guest session allowance.
     generation = st.session_state.get("recording_generation", 0) + 1
+    saved_usage = st.session_state.get("demo_usage", SessionBudget())
+    saved_mode = st.session_state.get("access_mode", "Local analysis / own key")
     st.session_state.clear()
+    st.session_state["demo_usage"] = saved_usage
+    st.session_state["access_mode"] = saved_mode
     st.session_state["message"] = ""
     st.session_state["api_key_input"] = ""
     st.session_state["advice_language"] = "English"
@@ -34,28 +66,51 @@ with st.sidebar:
     st.caption("AI-powered cyber fraud awareness")
     language = st.selectbox("Advice language", list(LANGUAGES), key="advice_language")
     code = LANGUAGES[language]
-    key = os.getenv("SARVAM_API_KEY", "")
-    # Public deployments should not use a shared key for anonymous visitors.
-    if not key:
-        def reset_live_results():
-            for name in ("diagnostics", "diagnostics_consent", "ai_result", "advice_audio", "text_consent", "tts_consent"):
-                st.session_state.pop(name, None)
+    if demo_key:
+        mode = st.radio("API access", ("Limited public demo", "Local analysis / own key"),
+                        key="access_mode", on_change=switch_mode)
+    else:
+        mode = "Local analysis / own key"
+    guest = mode == "Limited public demo"
+    quota_slot = st.empty()
+    if guest:
+        key = demo_key
+        st.caption("Public demo — no personal key needed. Every attempted request counts, including failures.")
+        st.caption("Limits are per browser session and per running server process, not per person or a permanent daily budget.")
+    else:
+        # A legacy SARVAM_API_KEY environment value is NOT used by the public UI.
         key = st.text_input("Your Sarvam API key (optional)", type="password", key="api_key_input",
                             on_change=reset_live_results,
                             help="Only used to send API requests in this session. Never included in reports.")
-    diagnostic_status = st.session_state.get("diagnostics")
-    if not key:
-        st.caption("Local analysis mode — no AI key")
-    elif diagnostic_status:
-        st.caption(f'API health check: {diagnostic_status["passed"]}/3 response checks passed')
-    else:
-        st.caption("API key configured — health check not yet run")
-    st.link_button("Create an API key", "https://indus.sarvam.ai/key-management")
+        if key and demo_key and compare_digest(key.strip().encode(), demo_key.encode()):
+            key = ""
+            st.warning("The shared demo credential cannot be used in personal-key mode.")
+        diagnostic_status = st.session_state.get("diagnostics")
+        if not key:
+            st.caption("Local analysis mode — no AI key")
+        elif diagnostic_status:
+            st.caption(f'API health check: {diagnostic_status["passed"]}/3 response checks passed')
+        else:
+            st.caption("API key configured — health check not yet run")
+        st.link_button("Create an API key", "https://indus.sarvam.ai/key-management")
     st.divider()
     st.markdown("**Privacy**")
     st.caption("Do not enter real OTPs, passwords, full account numbers or private conversations. Local analysis sends nothing to Sarvam. Live features require your approval.")
     st.button("Clear session", use_container_width=True, on_click=clear_session)
-    st.caption("Clears this app session, not data already sent to Sarvam.")
+    st.caption("Clears content and your personal key, not data already sent to Sarvam or demo request counts.")
+
+def feature_available(name):
+    if not key:
+        return False
+    if not guest:
+        return True
+    server_remaining, session_remaining = budget.remaining(usage)
+    return server_remaining > 0 and session_remaining[name] > 0
+
+def api_client():
+    if not guest:
+        return SarvamClient(key)
+    return SarvamClient(key, request_guard=lambda path: budget.reserve(path, usage))
 
 st.title("Think before you click.")
 st.write("Inspect a suspicious message, link or voice note. Understand warning signs and what to do next.")
@@ -63,15 +118,22 @@ st.info("This prototype provides educational risk indicators, not verified fraud
 
 with st.expander("API health check · test all three Sarvam services"):
     st.caption("Runs an optional 3-call diagnostic on synthetic content. No microphone or personal input is needed. This may consume API credits.")
+    if guest:
+        st.caption("The multi-call diagnostic is available only with your own key; guest allowances are reserved for individual features.")
     diagnostics_consent = st.checkbox("I agree to run the live API diagnostic using synthetic data.", key="diagnostics_consent")
-    if st.button("Run live API diagnostic", disabled=not (key and diagnostics_consent), use_container_width=True):
-        st.session_state.pop("diagnostics", None)
-        try:
-            with st.spinner("Checking Sarvam 105B, Bulbul and Saaras..."):
-                st.session_state["diagnostics"] = run_diagnostics(SarvamClient(key))
-            st.rerun()
-        except SarvamError as exc:
-            st.error(str(exc))
+    if st.button("Run live API diagnostic", disabled=not (key and not guest and diagnostics_consent), use_container_width=True):
+        # Disabled widgets are a UX hint, not a security boundary. Enforce
+        # access mode and consent at the server even for a forged UI event.
+        if guest or not key or not diagnostics_consent:
+            st.warning("Diagnostics require your own API key and explicit consent.")
+        else:
+            st.session_state.pop("diagnostics", None)
+            try:
+                with st.spinner("Checking Sarvam 105B, Bulbul and Saaras..."):
+                    st.session_state["diagnostics"] = run_diagnostics(api_client())
+                st.rerun()
+            except SarvamError as exc:
+                st.error(str(exc))
     diagnostic = st.session_state.get("diagnostics")
     if diagnostic:
         if diagnostic["passed"] == 3:
@@ -90,19 +152,24 @@ with st.expander("🎙️ Describe a suspicious conversation by voice"):
     st.caption("Record up to 30 seconds of your own description. Avoid other people's conversations or secrets. Audio is sent to Sarvam before the transcript can be redacted.")
     audio = st.audio_input("Record a short description", key=f"recording_{st.session_state.get('recording_generation', 0)}")
     consent_audio = st.checkbox("I consent to sending this recording to Sarvam for transcription.", key="audio_consent")
-    if st.button("Transcribe with Saaras", disabled=not (key and audio and consent_audio), use_container_width=True):
+    if st.button("Transcribe with Saaras", disabled=not (feature_available("stt") and audio and consent_audio), use_container_width=True) and feature_available("stt") and audio and consent_audio:
         try:
             with st.spinner("Transcribing..."):
-                transcript = SarvamClient(key).transcribe(audio.getvalue())
+                transcript = api_client().transcribe(audio.getvalue())
             st.session_state["message"] = transcript
             st.session_state.pop("assessment", None)
             st.session_state.pop("ai_result", None)
             st.session_state.pop("advice_audio", None)
             st.session_state.pop("text_consent", None)
             st.session_state.pop("tts_consent", None)
-            st.success("Review and edit the transcript below before analysis.")
+            st.session_state["transcript_ready"] = True
+            if guest:
+                st.rerun()
         except (SarvamError, ValueError) as e:
             st.error(str(e))
+
+if st.session_state.pop("transcript_ready", False):
+    st.success("Review and edit the transcript below before analysis.")
 
 examples = {
     "Suspicious example": "Your bank account will be suspended immediately. Share your OTP to update KYC. http://bank-review.example",
@@ -161,12 +228,14 @@ if result:
         st.text(result.redacted_text)
         st.caption("Redaction is best effort and cannot catch every personal detail. Remove remaining secrets from the original input and inspect again before using AI.")
     consent_text = st.checkbox("I reviewed the redacted content and consent to sending it to Sarvam.", key="text_consent")
-    if st.button("Explain with Sarvam 105B", disabled=not (key and consent_text), use_container_width=True):
+    if st.button("Explain with Sarvam 105B", disabled=not (feature_available("chat") and consent_text), use_container_width=True) and feature_available("chat") and consent_text:
         st.session_state.pop("ai_result", None)
         try:
             with st.spinner("Generating explanation..."):
-                output = SarvamClient(key).analyze(result.redacted_text, result.report(), language)
+                output = api_client().analyze(result.redacted_text, result.report(), language)
             st.session_state["ai_result"] = (language, output)
+            if guest:
+                st.rerun()
         except SarvamError as e:
             st.error(str(e))
 
@@ -186,10 +255,12 @@ if result:
     st.link_button("Open cybercrime.gov.in", "https://cybercrime.gov.in/")
     st.caption("The audio feature speaks curated advice, not untrusted model-generated instructions.")
     consent_tts = st.checkbox("I consent to sending the displayed safety advice to Sarvam for audio.", key="tts_consent")
-    if st.button("Listen with Bulbul", disabled=not (key and consent_tts), use_container_width=True):
+    if st.button("Listen with Bulbul", disabled=not (feature_available("tts") and consent_tts), use_container_width=True) and feature_available("tts") and consent_tts:
         try:
             with st.spinner("Generating spoken advice..."):
-                st.session_state["advice_audio"] = (code, SarvamClient(key).speak(" ".join(ACTIONS[code]), code))
+                st.session_state["advice_audio"] = (code, api_client().speak(" ".join(ACTIONS[code]), code))
+            if guest:
+                st.rerun()
         except (SarvamError, ValueError) as e:
             st.error(str(e))
     recorded = st.session_state.get("advice_audio")
@@ -204,5 +275,10 @@ if result:
     st.download_button("Download privacy-minimized report (JSON)", json.dumps(report, ensure_ascii=False, indent=2),
                        "cyberrakshak_report.json", "application/json", use_container_width=True)
 
+if guest:
+    left, remaining = budget.remaining(usage)
+    quota_slot.caption(f"Demo remaining: {remaining['chat']} AI · {remaining['tts']} audio · {remaining['stt']} transcription; server: {left} calls")
+    if not left:
+        st.warning("The public demo allowance is exhausted. Local analysis and your own API key remain available.")
 st.divider()
-st.caption("CyberRakshak AI v3 · Cybersecurity education prototype · Sarvam 105B, Saaras v4 and Bulbul v4 Flash")
+st.caption("CyberRakshak AI v4 · Cybersecurity education prototype · Sarvam 105B, Saaras v4 and Bulbul v4 Flash")

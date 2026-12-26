@@ -1,4 +1,5 @@
 """Sarvam API client. Network requests go only to the fixed HTTPS API host."""
+from contextlib import nullcontext
 import base64
 import io
 import json
@@ -41,7 +42,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 class SarvamClient:
-    def __init__(self, key, timeout=60, transport=None):
+    def __init__(self, key, timeout=60, transport=None, request_guard=None):
         if not key or not key.strip():
             raise SarvamError("A Sarvam API key is required for live AI features.")
         self.key = key.strip()
@@ -49,6 +50,7 @@ class SarvamClient:
             raise SarvamError("API key format is invalid. Paste the key without internal whitespace.")
         self.timeout = timeout
         self.transport = transport
+        self.request_guard = request_guard
         self.opener = urllib.request.build_opener(NoRedirect())
 
     def _post(self, path, body, content_type="application/json"):
@@ -59,10 +61,13 @@ class SarvamClient:
             "api-subscription-key": self.key, "Content-Type": content_type, "Accept": "application/json"
         })
         try:
-            if self.transport:
-                return self.transport(req)
-            with self.opener.open(req, timeout=self.timeout) as response:
-                raw = response.read(MAX_RESPONSE + 1)
+            # Guard at the actual HTTP boundary, not merely the UI. An outbound
+            # attempt consumes one reservation even if the provider fails.
+            with self.request_guard(path) if self.request_guard else nullcontext():
+                if self.transport:
+                    return self.transport(req)
+                with self.opener.open(req, timeout=self.timeout) as response:
+                    raw = response.read(MAX_RESPONSE + 1)
             if len(raw) > MAX_RESPONSE:
                 raise SarvamError("Sarvam returned an unexpectedly large response.")
             result = json.loads(raw)
@@ -70,7 +75,7 @@ class SarvamClient:
                 raise SarvamError("Sarvam returned an unexpected response.")
             return result
         except urllib.error.HTTPError as exc:
-            messages = {401: "Invalid or missing Sarvam API key.", 403: "Sarvam denied access. Check that the API key is valid and enabled for this model.", 429: "Sarvam rate limit or credit limit reached.", 400: "Sarvam rejected the request. Check the model and input."}
+            messages = {401: "Invalid or missing Sarvam API key.", 403: "Sarvam denied access. Check that the API key is valid and enabled for this model.", 402: "Sarvam API credits are exhausted.", 429: "Sarvam rate limit reached.", 400: "Sarvam rejected the request. Check the model and input."}
             raise SarvamError(messages.get(exc.code, f"Sarvam service returned HTTP {exc.code}.")) from None
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeError):
             raise SarvamError("Could not receive a valid Sarvam response. Try again later.") from None
