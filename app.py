@@ -19,10 +19,20 @@ h1 {letter-spacing:-.05em;}
 </style>
 """, unsafe_allow_html=True)
 
+def clear_session():
+    # Run as a widget callback, before Streamlit rebuilds the widgets.
+    # Explicitly blank text/password fields; rotate the recording widget identity.
+    generation = st.session_state.get("recording_generation", 0) + 1
+    st.session_state.clear()
+    st.session_state["message"] = ""
+    st.session_state["api_key_input"] = ""
+    st.session_state["advice_language"] = "English"
+    st.session_state["recording_generation"] = generation
+
 with st.sidebar:
     st.title("🛡️ CyberRakshak")
     st.caption("AI-powered cyber fraud awareness")
-    language = st.selectbox("Advice language", list(LANGUAGES))
+    language = st.selectbox("Advice language", list(LANGUAGES), key="advice_language")
     code = LANGUAGES[language]
     key = os.getenv("SARVAM_API_KEY", "")
     # Public deployments should not use a shared key for anonymous visitors.
@@ -33,15 +43,19 @@ with st.sidebar:
         key = st.text_input("Your Sarvam API key (optional)", type="password", key="api_key_input",
                             on_change=reset_live_results,
                             help="Only used to send API requests in this session. Never included in reports.")
-    st.caption("API key configured — not yet verified" if key else "Local analysis mode — no AI key")
+    diagnostic_status = st.session_state.get("diagnostics")
+    if not key:
+        st.caption("Local analysis mode — no AI key")
+    elif diagnostic_status:
+        st.caption(f'API health check: {diagnostic_status["passed"]}/3 response checks passed')
+    else:
+        st.caption("API key configured — health check not yet run")
     st.link_button("Create an API key", "https://indus.sarvam.ai/key-management")
     st.divider()
     st.markdown("**Privacy**")
     st.caption("Do not enter real OTPs, passwords, full account numbers or private conversations. Local analysis sends nothing to Sarvam. Live features require your approval.")
-    if st.button("Clear session", use_container_width=True):
-        for k in list(st.session_state):
-            del st.session_state[k]
-        st.rerun()
+    st.button("Clear session", use_container_width=True, on_click=clear_session)
+    st.caption("Clears this app session, not data already sent to Sarvam.")
 
 st.title("Think before you click.")
 st.write("Inspect a suspicious message, link or voice note. Understand warning signs and what to do next.")
@@ -55,6 +69,7 @@ with st.expander("API health check · test all three Sarvam services"):
         try:
             with st.spinner("Checking Sarvam 105B, Bulbul and Saaras..."):
                 st.session_state["diagnostics"] = run_diagnostics(SarvamClient(key))
+            st.rerun()
         except SarvamError as exc:
             st.error(str(exc))
     diagnostic = st.session_state.get("diagnostics")
@@ -73,7 +88,7 @@ with st.expander("API health check · test all three Sarvam services"):
 
 with st.expander("🎙️ Describe a suspicious conversation by voice"):
     st.caption("Record up to 30 seconds of your own description. Avoid other people's conversations or secrets. Audio is sent to Sarvam before the transcript can be redacted.")
-    audio = st.audio_input("Record a short description")
+    audio = st.audio_input("Record a short description", key=f"recording_{st.session_state.get('recording_generation', 0)}")
     consent_audio = st.checkbox("I consent to sending this recording to Sarvam for transcription.", key="audio_consent")
     if st.button("Transcribe with Saaras", disabled=not (key and audio and consent_audio), use_container_width=True):
         try:
@@ -130,7 +145,7 @@ if result:
     else:
         st.info("Few detected indicators — authenticity unknown")
     st.progress(result.score / 100)
-    st.caption("Risk score is an illustrative heuristic, not a probability or independent verification.")
+    st.caption("Risk score is an illustrative heuristic (capped at 100), not a probability or independent verification.")
     if result.indicators:
         for i in result.indicators:
             st.write(f"• {i.label} (+{i.points})")
@@ -162,6 +177,8 @@ if result:
         st.caption("Possible category: " + ai["category"] + " · Unverified AI suggestion")
         # Plain text, not rendered HTML/Markdown; no auto-links or model actions.
         st.text(ai["explanation"])
+        if result.score < 40 and ai["category"] not in {"other", "unclear"}:
+            st.warning("AI suggests a possible scam despite few local indicators. Verify independently; the heuristic score has not changed.")
     st.subheader("Recommended safety actions")
     for i, action in enumerate(ACTIONS[code], 1):
         st.text(f"{i}. {action}")
@@ -188,4 +205,4 @@ if result:
                        "cyberrakshak_report.json", "application/json", use_container_width=True)
 
 st.divider()
-st.caption("CyberRakshak AI v2 · Cybersecurity education prototype · Sarvam 105B, Saaras v4 and Bulbul v4 Flash")
+st.caption("CyberRakshak AI v3 · Cybersecurity education prototype · Sarvam 105B, Saaras v4 and Bulbul v4 Flash")

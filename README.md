@@ -1,10 +1,18 @@
-# CyberRakshak AI v2
+# CyberRakshak AI v3
 
 **Multilingual cyber fraud awareness assistant** — Sarvam AI Year-End Hackathon 2026, Open Initiative.
 
 CyberRakshak helps people examine suspicious messages, links and short voice descriptions, identify observable warning signs, and receive accessible safety guidance in English, Telugu, Tamil or Hindi.
 
-## v2 improvements
+## v3 improvements
+
+- Context-aware job, delivery and prize indicators; stronger credentials and advance-payment weights, with a score capped at 100.
+- Expanded Telugu, Tamil and Hindi indicators, Unicode normalization and negation handling.
+- A caution when the AI flags a possible scam despite few local indicators; AI never changes the deterministic score.
+- Explicit session reset of input, manually entered API key and recording state, and an accurate diagnostic status.
+- 56 automated test methods passed locally, including checks over 27 synthetic fixtures. Live v3 service verification remains a separate task. See [v3 release notes](docs/V3_RELEASE_NOTES.md).
+
+## v2 improvements (retained)
 
 - One-click API diagnostic in the web app: Chat Completions → short synthetic TTS audio → speech-to-text. Requires consent; does not upload your own messages or recordings. It may consume three API calls' worth of credits.
 - Optional command-line `python test_sarvam.py` prompts securely for your key (or reads `.env`) and writes a privacy-minimized connectivity report.
@@ -12,9 +20,9 @@ CyberRakshak helps people examine suspicious messages, links and short voice des
 - Clearing/changing the manually entered key clears prior API results; diagnostics are consent-gated. Invalid whitespace in keys is rejected.
 - 41 automated checks pass with mocked API responses and a local UI workflow. Live responses still require your key and network.
 
-### Upgrade from v1
+### Upgrade from an earlier version
 
-Stop the existing Streamlit server with Ctrl+C. Extract v2 into a **separate folder** to preserve your original project. Open the new folder until `app.py`, `test_sarvam.py` and `requirements.txt` are visible. Open Command Prompt from the address bar using `cmd`. Follow the Windows setup below. Never copy a key from chat or commit it. A fresh key can be entered directly in the app's sidebar.
+Stop the existing Streamlit server with Ctrl+C. Extract v3 into a **separate folder** to preserve your original project. Open the new folder until `app.py`, `test_sarvam.py` and `requirements.txt` are visible. Open Command Prompt from the address bar using `cmd`. Follow the Windows setup below. Never copy a key from chat or commit it. A fresh key can be entered directly in the app's sidebar.
 
 ### Run live API diagnostics
 
@@ -35,7 +43,7 @@ Type YES to explicitly start the test and enter the key at the hidden prompt. Th
 - No database, no automatic external website access, and no automatic decision or payment.
 - Unit and UI integration tests. API calls in tests are mocked; live inference requires your own Sarvam key.
 
-This is a prototype, not a verified fraud detector or calibrated probability model. The heuristic rules can miss fraud and flag innocent content. Native-language text matching is limited to example phrases. Verify independently before acting. An absence of warnings does not prove safety.
+This is a prototype, not a verified fraud detector or calibrated probability model. The heuristic rules can miss fraud and flag innocent content. Native-language matching is expanded but remains limited to curated example phrases; it is not a semantic multilingual classifier. Verify independently before acting. An absence of warnings does not prove safety.
 
 ## Start on Windows (Antigravity / PowerShell)
 
@@ -64,7 +72,7 @@ The app normally opens at http://localhost:8501. Linux/macOS: use `source .venv/
 1. Sign in to [Indus](https://indus.sarvam.ai/key-management).
 2. Generate your API key and confirm credits.
 3. In the app sidebar, paste the key in its password input, or for **local development only**, copy `.env.example` to `.env` and fill in `SARVAM_API_KEY`.
-4. Load the built-in suspicious example. Click **Inspect locally** (should return 85/100).
+4. Load the built-in suspicious example. Click **Inspect locally** (should return 95/100).
 5. Review the redacted input, give consent and click **Explain with Sarvam 105B**.
 6. Select Telugu, Tamil, Hindi or English. Click the consent checkbox, then **Listen with Bulbul**.
 7. Record a short, synthetic voice description (30 seconds maximum), consent to audio transmission, then **Transcribe with Saaras**. Review/edit the transcript before analysing.
@@ -100,7 +108,8 @@ test_sarvam.py             optional interactive live test
 tests/test_diagnostics.py  mocked diagnostic checks
 data/synthetic_examples.json
 docs/ARCHITECTURE.md
-docs/TEST_REPORT.md
+docs/TEST_REPORT.md          historical v2 test report
+docs/V3_RELEASE_NOTES.md     v3 changes and regression evidence
 docs/HACKATHON_DEMO.md
 .streamlit/config.toml
 .env.example
@@ -129,6 +138,10 @@ Improve phrase coverage using reviewed multilingual examples, evaluate against a
 
 Report status for Indian cyber financial fraud: [National Cyber Crime Reporting Portal](https://cybercrime.gov.in/) — financial cyber fraud helpline 1930. The tool does not submit reports automatically.
 
+## User-reported live connectivity results (v2)
 
-## User-reported live connectivity results
 On 25 December 2026, the operator reported 3/3 successful live API diagnostics (Sarvam 105B, Bulbul and Saaras). See docs/TEST_REPORT.md for timings, provenance, and remaining limitations. These checks establish connectivity and valid responses, not real-world fraud detection accuracy.
+
+## Public prototype
+
+[CyberRakshak AI on Streamlit Community Cloud](https://cyberrakshak-ai-sarvam.streamlit.app/). Basic inspection does not require a key; optional API functionality requires a user's own key and consent. The hosted v2 prototype passed all three live response checks on 26 December 2026. See the v3 notes for the distinction between local and prior hosted results.
