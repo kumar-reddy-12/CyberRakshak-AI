@@ -12,9 +12,9 @@
 
 ## Risks and mitigations
 - Prompt injection: label message untrusted, no tools or action execution, fixed category allowlist; residual manipulation/hallucination risk.
-- API key exposure: .env ignored; never in report; optional password field; no redirects; fixed endpoint allowlist.
+- API key exposure: local secrets and .env ignored; never in report; optional password field; server-only dedicated demo credential; no redirects; fixed endpoint allowlist. Demo access fails closed without an explicit enable flag and key.
 - Privacy: no durable storage in application; consent; redaction preview; audio sent before redaction; memory not guaranteed erased immediately by framework.
-- Resource usage: 5,000-character inputs, WAV size and duration caps, response size and time limits. No cross-session rate limiting; public anonymous deployment with a shared API key is not supported.
+- Resource usage: 5,000-character inputs, WAV size and duration caps, response size and time limits. Guest quota at the HTTP request boundary: lock-protected 50 attempts per process; 3 chat, 1 TTS, 1 STT per session; at most 2 in flight. Failures count, no refunds; the diagnostics bundle is personal-key only. Session clearing preserves guest counters. This process-local allowance is neither durable nor a money cap. New sessions obtain new session allowances, and restart/reload resets the shared quota. Anonymous visitors may consume the available allowance; production use requires identity and durable quotas.
 - False positives/negatives: no safe/genuine claim; results are heuristic; user verifies independently.
 - Untrusted links: no visiting, automated redirect or reputation claims.
 - API unavailable: local analysis remains operational.
