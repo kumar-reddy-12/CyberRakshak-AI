@@ -8,9 +8,10 @@ CyberRakshak helps people examine suspicious messages, links and short voice des
 
 - Context-aware job, delivery and prize indicators; stronger credentials and advance-payment weights, with a score capped at 100.
 - Expanded Telugu, Tamil and Hindi indicators, Unicode normalization and negation handling.
+- Review follow-up: redact full-width credential values before outbound analysis; scope requests and category context to related clauses, including explicit adjacent fee references.
 - A caution when the AI flags a possible scam despite few local indicators; AI never changes the deterministic score.
 - Explicit session reset of input, manually entered API key and recording state, and an accurate diagnostic status.
-- 56 automated test methods passed locally, including checks over 27 synthetic fixtures. Live v3 service verification remains a separate task. See [v3 release notes](docs/V3_RELEASE_NOTES.md).
+- 66 automated test methods passed locally, including checks over 27 synthetic fixtures and targeted review regressions. Live v3 service verification remains a separate task. See [v3 release notes](docs/V3_RELEASE_NOTES.md).
 
 ## v2 improvements (retained)
 
