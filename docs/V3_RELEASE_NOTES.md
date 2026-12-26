@@ -21,7 +21,10 @@ All examples are fictional. The v2 observations came from the hosted prototype; 
 - Sidebar displays the current diagnostic response-check count instead of an unchanged "not verified" caption.
 - The Sarvam response schema now includes a reward-scam category.
 
+## Code review follow-up
+The initial automated review raised seven medium and two low findings. Targeted regression tests now cover compatibility-character OTP/password redaction (including the mock outbound API payload), independent positive requests after warnings, related split fee requests, unrelated payment and category mentions, Hindi negation, prize-linked suspicious URLs and plural credentials. The demo guide and architecture now agree with the 95/100 example and score cap. Compatibility normalization may change formatting in redacted previews. These fixes are heuristic; arbitrary secrets and intent cannot be guaranteed to be detected.
+
 ## Verification
-Local environment: Python 3.12.16, Streamlit 1.69.0. 56 unittest methods passed (including a subtest sweep of 27 synthetic fixtures and three UI workflows). Sarvam network calls in automated tests are mocked. The prior v2 hosted diagnostic observed all three live response checks pass (Sarvam 105B: 1339 ms; Bulbul: 1663 ms; Saaras: 1430 ms); these are not v3 live results or benchmarks. A fresh hosted v3 retest is required after deployment. An actual microphone capture remains to be verified manually.
+Local environment: Python 3.12.16, Streamlit 1.69.0. 66 unittest methods passed (including a subtest sweep of 27 synthetic fixtures and three UI workflows). Sarvam network calls in automated tests are mocked. The prior v2 hosted diagnostic observed all three live response checks pass (Sarvam 105B: 1339 ms; Bulbul: 1663 ms; Saaras: 1430 ms); these are not v3 live results or benchmarks. A fresh hosted v3 retest is required after deployment. An actual microphone capture remains to be verified manually.
 
 The examples are curated regression cases rather than an independent, representative evaluation corpus. Rules can still miss threats, over-score innocuous text, and miss unfamiliar vocabulary or intent. Independently verify messages, even with a low score. No production-readiness or detection-accuracy claims are made.
