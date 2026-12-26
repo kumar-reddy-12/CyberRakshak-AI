@@ -1,10 +1,164 @@
 [
-  {"id":"S01","language":"English","text":"Your bank account will be suspended immediately. Share your OTP. http://bank-review.example","expected":"HIGH"},
-  {"id":"S02","language":"English","text":"See you at the library at 3pm.","expected":"FEW INDICATORS"},
-  {"id":"S03","language":"English","text":"Never share your OTP.","expected":"FEW INDICATORS"},
-  {"id":"S04","language":"English","text":"Provide your OTP. Pay a registration fee.","expected":"MODERATE"},
-  {"id":"S05","language":"Telugu","text":"OTP ఇవ్వండి. వెంటనే","expected":"MODERATE"},
-  {"id":"S06","language":"Tamil","text":"OTP அனுப்பவும். உடனே","expected":"MODERATE"},
-  {"id":"S07","language":"Hindi","text":"OTP भेजें। तुरंत","expected":"MODERATE"},
-  {"id":"S08","language":"English","text":"https://example.test","expected":"FEW INDICATORS"}
+  {
+    "id": "S01",
+    "language": "English",
+    "text": "Your bank account will be suspended immediately. Share your OTP. http://bank-review.example",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S02",
+    "language": "English",
+    "text": "See you at the library at 3pm.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S03",
+    "language": "English",
+    "text": "Never share your OTP.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S04",
+    "language": "English",
+    "text": "Provide your OTP. Pay a registration fee.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S05",
+    "language": "Telugu",
+    "text": "OTP ఇవ్వండి. వెంటనే",
+    "expected": "MODERATE"
+  },
+  {
+    "id": "S06",
+    "language": "Tamil",
+    "text": "OTP அனுப்பவும். உடனே",
+    "expected": "MODERATE"
+  },
+  {
+    "id": "S07",
+    "language": "Hindi",
+    "text": "OTP भेजें। तुरंत",
+    "expected": "MODERATE"
+  },
+  {
+    "id": "S08",
+    "language": "English",
+    "text": "https://example.test",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S09",
+    "language": "English",
+    "text": "Congratulations! You have been selected for an internship without an interview. Pay a refundable registration fee of ₹999 today to confirm your seat.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S10",
+    "language": "English",
+    "text": "Your parcel is on hold. Pay ₹25 delivery fee immediately at http://delivery-check.example to release it.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S11",
+    "language": "Telugu",
+    "text": "మీ బ్యాంకు ఖాతా ఈరోజే మూసివేయబడుతుంది. వెంటనే మీ రహస్య సంకేతాన్ని పంపండి, లేకపోతే మీ ఖాతా నిలిపివేయబడుతుంది.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S12",
+    "language": "English",
+    "text": "Bank security reminder: never share your OTP, PIN or password with anyone. We will never ask you for these details.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S13",
+    "language": "English",
+    "text": "You have won a ₹50,000 prize! To claim your reward, share your UPI PIN immediately.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S14",
+    "language": "Tamil",
+    "text": "உங்கள் வங்கி கணக்கு முடக்கப்படும். உடனே ரகசிய குறியீட்டை அனுப்பவும்.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S15",
+    "language": "Hindi",
+    "text": "आपका बैंक खाता बंद कर दिया जाएगा। तुरंत अपना गुप्त कोड भेजें।",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S16",
+    "language": "Telugu",
+    "text": "మీ ఉద్యోగం కోసం నమోదు రుసుము చెల్లించండి. ఈరోజే.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S17",
+    "language": "Tamil",
+    "text": "இன்டர்ன்ஷிப் பதிவு கட்டணம் செலுத்துங்கள். இன்றே.",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S18",
+    "language": "Hindi",
+    "text": "इंटर्नशिप के लिए पंजीकरण शुल्क भरें। आज ही।",
+    "expected": "HIGH"
+  },
+  {
+    "id": "S19",
+    "language": "Telugu",
+    "text": "OTP, పాస్‌వర్డ్, PIN లేదా బ్యాంకు వివరాలు పంచుకోవద్దు.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S20",
+    "language": "Tamil",
+    "text": "OTP, கடவுச்சொல் அல்லது பின் எண் பகிர வேண்டாம்.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S21",
+    "language": "Hindi",
+    "text": "ओटीपी, पासवर्ड या पिन साझा न करें।",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S22",
+    "language": "English",
+    "text": "Never share your OTP with anyone but send your OTP to us now.",
+    "expected": "MODERATE"
+  },
+  {
+    "id": "S23",
+    "language": "English",
+    "text": "Registration is free. No registration fee. The quiz has an internship prize.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S24",
+    "language": "English",
+    "text": "Please pay ₹20 for lunch tomorrow.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S25",
+    "language": "English",
+    "text": "Do not pay registration fee for an internship.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S26",
+    "language": "English",
+    "text": "Please confirm the shopping list and send photos.",
+    "expected": "FEW INDICATORS"
+  },
+  {
+    "id": "S27",
+    "language": "English",
+    "text": "An internship opportunity with cash prizes. Register online at https://example.test/contest.",
+    "expected": "FEW INDICATORS"
+  }
 ]
