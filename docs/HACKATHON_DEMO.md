@@ -1,7 +1,7 @@
 # Suggested 2–3 minute demo
 
 1. Explain the problem: people need accessible fraud-awareness guidance, including those more comfortable in Indian languages.
-2. Open CyberRakshak, load the synthetic suspicious example and run the local engine. Explain the 85/100 score and why it is not a probability.
+2. Open CyberRakshak, load the synthetic suspicious example and run the local engine. Explain the 95/100 score and why it is not a probability.
 3. Review redacted input and show the Sarvam 105B explanation after a successful live API call.
 4. Switch output to Telugu or Tamil and listen to Bulbul's spoken curated advice.
 5. Record your own short non-sensitive description and transcribe with Saaras. Review the transcript.

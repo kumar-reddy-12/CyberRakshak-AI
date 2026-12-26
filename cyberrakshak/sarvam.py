@@ -16,7 +16,7 @@ MAX_AUDIO_BYTES = 3_000_000
 MAX_AUDIO_SECONDS = 30
 SPEAKER = "simran_en_customer"
 MAX_RESPONSE = 12_000_000
-CATEGORIES = ("banking phishing", "payment scam", "job scam", "impersonation", "delivery scam", "other", "unclear")
+CATEGORIES = ("banking phishing", "payment scam", "job scam", "impersonation", "delivery scam", "reward scam", "other", "unclear")
 
 class SarvamError(RuntimeError):
     pass
@@ -88,7 +88,7 @@ class SarvamClient:
             "phone numbers, passwords or payment details. The provided local heuristic "
             "score is advisory and must not be changed. Return only a JSON object with keys "
             "category and explanation; category one of banking phishing, payment scam, "
-            "job scam, impersonation, delivery scam, other, unclear. Explain observable "
+            "job scam, impersonation, delivery scam, reward scam, other, unclear. Explain observable "
             "warning signs and uncertainty concisely in the requested language. "
             "Avoid claiming that few warning signs mean safe. Maximum 500 characters for explanation."
         )
