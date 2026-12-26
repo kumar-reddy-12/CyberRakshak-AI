@@ -52,8 +52,10 @@ def clear_session():
     # Clear personal content and consent, not the guest session allowance.
     generation = st.session_state.get("recording_generation", 0) + 1
     saved_usage = st.session_state.get("demo_usage", SessionBudget())
+    saved_mode = st.session_state.get("access_mode", "Local analysis / own key")
     st.session_state.clear()
     st.session_state["demo_usage"] = saved_usage
+    st.session_state["access_mode"] = saved_mode
     st.session_state["message"] = ""
     st.session_state["api_key_input"] = ""
     st.session_state["advice_language"] = "English"
@@ -120,13 +122,18 @@ with st.expander("API health check · test all three Sarvam services"):
         st.caption("The multi-call diagnostic is available only with your own key; guest allowances are reserved for individual features.")
     diagnostics_consent = st.checkbox("I agree to run the live API diagnostic using synthetic data.", key="diagnostics_consent")
     if st.button("Run live API diagnostic", disabled=not (key and not guest and diagnostics_consent), use_container_width=True):
-        st.session_state.pop("diagnostics", None)
-        try:
-            with st.spinner("Checking Sarvam 105B, Bulbul and Saaras..."):
-                st.session_state["diagnostics"] = run_diagnostics(SarvamClient(key))
-            st.rerun()
-        except SarvamError as exc:
-            st.error(str(exc))
+        # Disabled widgets are a UX hint, not a security boundary. Enforce
+        # access mode and consent at the server even for a forged UI event.
+        if guest or not key or not diagnostics_consent:
+            st.warning("Diagnostics require your own API key and explicit consent.")
+        else:
+            st.session_state.pop("diagnostics", None)
+            try:
+                with st.spinner("Checking Sarvam 105B, Bulbul and Saaras..."):
+                    st.session_state["diagnostics"] = run_diagnostics(api_client())
+                st.rerun()
+            except SarvamError as exc:
+                st.error(str(exc))
     diagnostic = st.session_state.get("diagnostics")
     if diagnostic:
         if diagnostic["passed"] == 3:
@@ -145,7 +152,7 @@ with st.expander("🎙️ Describe a suspicious conversation by voice"):
     st.caption("Record up to 30 seconds of your own description. Avoid other people's conversations or secrets. Audio is sent to Sarvam before the transcript can be redacted.")
     audio = st.audio_input("Record a short description", key=f"recording_{st.session_state.get('recording_generation', 0)}")
     consent_audio = st.checkbox("I consent to sending this recording to Sarvam for transcription.", key="audio_consent")
-    if st.button("Transcribe with Saaras", disabled=not (feature_available("stt") and audio and consent_audio), use_container_width=True):
+    if st.button("Transcribe with Saaras", disabled=not (feature_available("stt") and audio and consent_audio), use_container_width=True) and feature_available("stt") and audio and consent_audio:
         try:
             with st.spinner("Transcribing..."):
                 transcript = api_client().transcribe(audio.getvalue())
@@ -221,7 +228,7 @@ if result:
         st.text(result.redacted_text)
         st.caption("Redaction is best effort and cannot catch every personal detail. Remove remaining secrets from the original input and inspect again before using AI.")
     consent_text = st.checkbox("I reviewed the redacted content and consent to sending it to Sarvam.", key="text_consent")
-    if st.button("Explain with Sarvam 105B", disabled=not (feature_available("chat") and consent_text), use_container_width=True):
+    if st.button("Explain with Sarvam 105B", disabled=not (feature_available("chat") and consent_text), use_container_width=True) and feature_available("chat") and consent_text:
         st.session_state.pop("ai_result", None)
         try:
             with st.spinner("Generating explanation..."):
@@ -248,7 +255,7 @@ if result:
     st.link_button("Open cybercrime.gov.in", "https://cybercrime.gov.in/")
     st.caption("The audio feature speaks curated advice, not untrusted model-generated instructions.")
     consent_tts = st.checkbox("I consent to sending the displayed safety advice to Sarvam for audio.", key="tts_consent")
-    if st.button("Listen with Bulbul", disabled=not (feature_available("tts") and consent_tts), use_container_width=True):
+    if st.button("Listen with Bulbul", disabled=not (feature_available("tts") and consent_tts), use_container_width=True) and feature_available("tts") and consent_tts:
         try:
             with st.spinner("Generating spoken advice..."):
                 st.session_state["advice_audio"] = (code, api_client().speak(" ".join(ACTIONS[code]), code))

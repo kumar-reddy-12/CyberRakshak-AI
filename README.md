@@ -8,9 +8,9 @@ CyberRakshak helps people examine suspicious messages, links and short voice des
 
 - The default deployment remains local-only or bring-your-own-key. Public demo access requires both an explicit server-side enable flag and a dedicated key.
 - Guest limits: 3 explanations, 1 speech generation and 1 transcription per browser session; 50 attempted shared HTTP requests total per running server process, with at most two in flight.
-- Every attempted request counts, including provider errors. Multi-call diagnostics are available only with a personal key. Clearing the session does not reset its guest allowance; mode switching does not bypass it.
+- Every attempted request counts, including provider errors. Multi-call diagnostics are available only with a personal key. Clearing the session preserves both its selected access mode and guest allowance; mode switching does not bypass it. Server-side handlers enforce consent and reject guest diagnostic triggers even when a client submits an invalid button event.
 - A new browser session can obtain new per-session allowances, but the shared process cap still applies. The cap resets on restart or module reload and is not a monetary cap or durable daily budget.
-- 80 automated test methods passed locally, with mocked API responses and a concurrency-race test. See [v4 release notes](docs/V4_RELEASE_NOTES.md).
+- 82 automated test methods passed locally, with mocked API responses and a concurrency-race test. See [v4 release notes](docs/V4_RELEASE_NOTES.md).
 
 ## v3 improvements
 
