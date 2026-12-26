@@ -8,10 +8,15 @@ from urllib.parse import urlsplit
 MAX_TEXT = 5000
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"']+")
 EMAIL = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
-OTP_VALUE = re.compile(r"(?i)(\b(?:otp|pin|passcode|verification code|cvv)\b\s*(?:is|:|=)?\s*)\d{3,8}\b")
+OTP_VALUE = re.compile(
+    r"(?i)(?<![a-z0-9_])((?:otp|pin|passcode|verification code|security code|cvv|"
+    r"ఓటీపీ|ఓటిపి|పిన్|రహస్య కోడ్|ధృవీకరణ కోడ్|ஓடிபி|பின் எண்|"
+    r"சரிபார்ப்பு குறியீடு|ओटीपी|पिन|सत्यापन कोड|सुरक्षा कोड)"
+    r"(?![a-z0-9_])\s*(?:is|:|=|-)?\s*)\d{3,8}(?!\d)"
+)
 LONG_NUMBER = re.compile(r"(?<!\w)(?:\+?\d[\s-]?){7,19}(?!\w)")
 UPI = re.compile(r"(?i)\b[\w.+-]+@[\w.-]+\b")
-SECRET = re.compile(r"(?i)(\b(?:password|passwd|api[_ -]?key|token)\s*[:=]\s*)\S+")
+SECRET = re.compile(r"(?i)(\b(?:password|passwd|api[_ -]?key|token|पासवर्ड|పాస్‌వర్డ్|పాస్వర్డ్|கடவுச்சொல்)\s*[:=]\s*)\S+")
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "ow.ly"}
 
 @dataclass(frozen=True)
@@ -72,12 +77,19 @@ def _safe_url(match):
         return "[URL REDACTED]"
 
 def redact(text):
+    original = text
+    # Normalize only the outbound preview, retaining the original user input.
+    # Compatibility characters must not bypass the secret and URL patterns.
+    text = unicodedata.normalize("NFKC", text)
+    text = text.replace("\u200b", "").replace("\u200c", "").replace("\u200d", "").replace("\ufeff", "")
+    normalized = text
     text = URL_RE.sub(_safe_url, text)
     text = OTP_VALUE.sub(r"\1[REDACTED]", text)
     text = SECRET.sub(r"\1[REDACTED]", text)
     text = EMAIL.sub("[EMAIL REDACTED]", text)
     text = UPI.sub("[IDENTIFIER REDACTED]", text)
-    return LONG_NUMBER.sub("[NUMBER REDACTED]", text)
+    text = LONG_NUMBER.sub("[NUMBER REDACTED]", text)
+    return original if text == normalized else text
 
 def inspect_urls(text):
     notes = set()
@@ -125,8 +137,8 @@ def any_match(text, tokens):
     return False
 
 CREDENTIALS = (
-    "otp", "password", "pin", "cvv", "verification code", "security code",
-    "passcode", "recovery code", "secret code",
+    "otp", "otps", "password", "passwords", "pin", "pins", "cvv", "cvvs", "verification code", "verification codes", "security code", "security codes",
+    "passcode", "passcodes", "recovery code", "recovery codes", "secret code", "secret codes",
     "ఓటీపీ", "ఓటిపి", "పాస్‌వర్డ్", "పాస్వర్డ్", "పిన్", "రహస్య సంకేత", "రహస్య కోడ్", "ధృవీకరణ కోడ్",
     "கடவுச்சொல்", "ஓடிபி", "ரகசிய குறியீ", "சரிபார்ப்பு குறியீ", "பின் எண்", "பின் கோடு",
     "ओटीपी", "पासवर्ड", "पिन", "गुप्त कोड", "सत्यापन कोड", "सुरक्षा कोड",
@@ -142,9 +154,11 @@ NEGATIVE_REQUESTS = (
     "do not share", "don't share", "do not give", "don't give", "not share", "do not send",
     "don't send", "do not enter", "don't enter", "do not provide", "never ask",
     "never disclose", "do not disclose", "don't disclose", "never tell", "do not tell",
+    "never submit", "do not submit", "don't submit", "never reply", "do not reply",
+    "don't reply", "never verify", "do not verify", "don't verify", "don't provide",
     "పంచుకోవద్దు", "పంపవద్దు", "ఇవ్వవద్దు", "చెప్పవద్దు", "నమోదు చేయవద్దు",
     "பகிர வேண்டாம்", "அனுப்ப வேண்டாம்", "சொல்ல வேண்டாம்", "உள்ளிட வேண்டாம்", "கொடுக்க வேண்டாம்",
-    "साझा न करें", "साझा मत करें", "न भेजें", "मत भेजें", "न दें", "मत दें", "न बताएं", "मत बताएं",
+    "साझा न करें", "साझा मत करें", "साझा नहीं करें", "न भेजें", "मत भेजें", "नहीं भेजें", "न दें", "मत दें", "नहीं दें", "न बताएं", "मत बताएं", "नहीं बताएं", "दर्ज न करें", "दर्ज नहीं करें",
 )
 URGENCY = (
     "immediately", "urgent", "last chance", "suspended", "blocked", "within 24 hours",
@@ -190,47 +204,104 @@ JOB = (
 JOB_BAIT = ("without an interview", "without interview", "guaranteed job", "guaranteed internship",
             "no interview", "ఇంటర్వ్యూ లేకుండా", "நேர்காணல் இல்லாமல்", "बिना इंटरव्यू", "बिना साक्षात्कार")
 DELIVERY = ("parcel", "delivery", "package", "courier", "shipment", "పార్సెల్", "డెలివరీ", "கூரியர்", "பார்சல்", "पार्सल", "डिलीवरी", "कूरियर")
-REWARD = ("won a prize", "won a", "winner", "lottery", "claim your prize", "claim your reward",
+REWARD = ("won a prize", "won a", "winner", "lottery", "claim your prize", "claim your reward", "prize",
           "cash prize", "reward", "లాటరీ", "బహుమతి", "పురస్కారం", "பரிசு", "லாட்டரி", "लॉटरी", "इनाम", "पुरस्कार")
 SUSPICIOUS_AMOUNT = re.compile(r"(?:₹|rs\.?\s*|inr\s*)\s*\d", re.I)
+
+# Negated phrases are removed from the *action* evidence rather than treating
+# any warning in the whole message as a veto. Strong boundaries and a new
+# imperative after comma/and keep distinct requests separate.
+def _without_phrases(text, phrases):
+    for phrase in sorted(phrases, key=len, reverse=True):
+        token = normalize_for_matching(phrase)
+        pattern = re.escape(token)
+        if token.isascii():
+            pattern = r"(?<![a-z0-9_])" + pattern + r"(?![a-z0-9_])"
+        text = re.sub(pattern, " ", text)
+    return text
+
+_NEW_REQUEST = r"(?:please\s+)?(?:send|share|provide|enter|submit|tell|reply|give|verify|update|pay|transfer|deposit|make payment|do not|don't|never)\b"
+_CLAUSE_BOUNDARY = re.compile(
+    r"[.!?;\n।]+|\b(?:but|however|yet)\b|కానీ|ஆனால்|लेकिन|"
+    r"[,，]\s*(?=" + _NEW_REQUEST + r")|\band\s+(?=" + _NEW_REQUEST + r")",
+    re.I,
+)
+# These references explicitly link a new action or fee description to the
+# immediately preceding/following sentence. Do not carry general context
+# from every sentence into an unrelated payment.
+_FEE_REFERENCE = (
+    "the amount", "this amount", "the fee", "this fee", "the payment", "this payment",
+    "required amount", "required fee", "registration fee", "joining fee",
+    "confirm your seat", "secure your seat", "secure your internship",
+)
+_LINK_REFERENCE = ("claim", "to claim", "to receive", "click here", "open this link",
+                   "follow this link", "track your parcel", "release it")
+_JOB_FEE_LINK = ("registration fee", "joining fee", "secure your seat", "confirm your seat",
+                 "secure your internship", "offer letter", "నమోదు రుసుము", "பதிவு கட்டணம்",
+                 "पंजीकरण शुल्क")
+
+def _url_marker(match):
+    raw = match.group(0)
+    candidate = raw.rstrip(".,;!?)\u0964")
+    return (" [suspicious_url] " if inspect_urls(candidate) else " [url] ") + raw[len(candidate):]
 
 def assess(text):
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Please enter a message or transcript.")
     if len(text) > MAX_TEXT:
         raise ValueError(f"Maximum input is {MAX_TEXT} characters.")
-    # Split before normalization to retain sentence breaks/newlines. Split contrast
-    # clauses so a warning followed by a new request is not silently suppressed.
-    clauses = [normalize_for_matching(c) for c in re.split(
-        r"[.!?;\n।]+|\b(?:but|however|yet)\b|కానీ|ஆனால்|लेकिन", text, flags=re.I)]
-    t = normalize_for_matching(text)
-    hits = set()
-    for c in clauses:
-        if any_match(c, CREDENTIALS) and any_match(c, REQUESTS) and not any_match(c, NEGATIVE_REQUESTS):
+    # Replace URLs with local markers before splitting so hostname dots and
+    # URL-query text do not become separate evidence clauses.
+    normalized = unicodedata.normalize("NFKC", text)
+    masked = URL_RE.sub(_url_marker, normalized)
+    clauses = [normalize_for_matching(c) for c in _CLAUSE_BOUNDARY.split(masked) if c.strip()]
+    t = normalize_for_matching(masked)
+    url_notes = inspect_urls(normalized)
+    hits = {"url"} if url_notes else set()
+    contexts = (("job", JOB), ("delivery", DELIVERY), ("reward", REWARD))
+    for index, clause in enumerate(clauses):
+        prev = clauses[index - 1] if index else ""
+        following = clauses[index + 1] if index + 1 < len(clauses) else ""
+        cred_action = _without_phrases(clause, NEGATIVE_REQUESTS)
+        pay_action = _without_phrases(clause, NO_PAYMENT)
+        credential = any_match(cred_action, CREDENTIALS) and any_match(cred_action, REQUESTS)
+        # A warning with no positive action is not a fee solicitation.
+        # Adjacent fee descriptions are joined only when they explicitly refer
+        # to this amount/fee and are not themselves a no-fee warning.
+        linked_fee = any_match(following, _FEE_REFERENCE) and any_match(following, FEE_TERMS) and not any_match(following, NO_PAYMENT)
+        preceding_fee = any_match(clause, _FEE_REFERENCE) and any_match(prev, FEE_TERMS) and not any_match(prev, NO_PAYMENT)
+        local_context = any(any_match(clause, terms) for _, terms in contexts)
+        payment = any_match(pay_action, PAY_ACTIONS) and (
+            any_match(pay_action, FEE_TERMS) or linked_fee or preceding_fee or
+            (SUSPICIOUS_AMOUNT.search(pay_action) and local_context)
+        )
+        suspicious_url = "[suspicious_url]" in clause
+        if credential:
             hits.add("credential")
-        if any_match(c, PAY_ACTIONS) and not any_match(c, NO_PAYMENT) and (
-            any_match(c, FEE_TERMS) or
-            (SUSPICIOUS_AMOUNT.search(c) and any_match(t, (*JOB, *DELIVERY, *REWARD)))
-        ):
+        if payment:
             hits.add("payment")
+        for category, terms in contexts:
+            related = any_match(clause, terms)
+            # A job advertisement immediately followed by a registration/joining
+            # fee demand belongs together; an unrelated lunch payment does not.
+            if category == "job" and payment and any_match(clause, _JOB_FEE_LINK):
+                related = related or any_match(prev, terms)
+            # Explicit references can tie a following suspicious URL or
+            # credential solicitation to the preceding claim.
+            if any_match(clause, _LINK_REFERENCE) or (
+                (credential or payment or suspicious_url) and any_match(prev, ("to claim", "to receive"))
+            ):
+                related = related or any_match(prev, terms)
+            if related and (payment or credential or (
+                suspicious_url and (category != "job" or any_match(clause + " " + prev, JOB_BAIT))
+            )):
+                hits.add(category)
     if any_match(t, URGENCY) or (
         ("credential" in hits or "payment" in hits) and any_match(t, TIME_PRESSURE)
     ):
         hits.add("urgency")
-    url_notes = inspect_urls(text)
-    if url_notes:
-        hits.add("url")
     if any_match(t, IDENTITY) and hits.intersection({"credential", "urgency", "payment", "url"}):
         hits.add("impersonation")
-    # Do not count job, parcel or prize keywords on their own. Apply categories
-    # only when coupled to a solicitation or suspicious URL structure.
-    if any_match(t, JOB) and (("payment" in hits or "credential" in hits) or
-                              ("url" in hits and any_match(t, JOB_BAIT))):
-        hits.add("job")
-    if any_match(t, DELIVERY) and hits.intersection({"payment", "credential", "url"}):
-        hits.add("delivery")
-    if any_match(t, REWARD) and hits.intersection({"payment", "credential"}):
-        hits.add("reward")
     ordered = tuple(item for code, item in INDICATORS.items() if code in hits)
     score = min(100, sum(i.points for i in ordered))
     level = "HIGH" if score >= 70 else "MODERATE" if score >= 40 else "FEW INDICATORS"
