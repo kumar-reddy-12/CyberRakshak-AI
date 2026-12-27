@@ -80,19 +80,61 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.budget.remaining(self.session), (48, {"chat":3,"tts":1,"stt":1}))
         self.use(CHAT)
     def test_concurrent_reservation_never_overruns(self):
-        barrier = threading.Barrier(8)
+        # Force contention while the first reservation checks its last slot.
         for _ in range(49):
             self.use(CHAT, SessionBudget())
-        def attempt(_):
-            barrier.wait()
+        checking = threading.Event()
+        contending = threading.Event()
+        testcase = self
+
+        class TrackingLock:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.local = threading.local()
+
+            def __enter__(self):
+                if checking.is_set():
+                    contending.set()
+                self.lock.acquire()
+                self.local.token = object()
+                return self
+
+            def __exit__(self, *_):
+                self.local.token = None
+                self.lock.release()
+
+        lock = TrackingLock()
+        self.budget._lock = lock
+
+        class CheckedCounter(int):
+            def __ge__(self, other):
+                self.checked_under = getattr(lock.local, "token", None)
+                testcase.assertIsNotNone(self.checked_under)
+                checking.set()
+                testcase.assertTrue(contending.wait(5), "Second reservation did not contend")
+                return int(self) >= other
+
+            def __add__(self, other):
+                testcase.assertIs(getattr(lock.local, "token", None), self.checked_under)
+                return int(self) + other
+
+        self.budget._total = CheckedCounter(49)
+
+        def attempt(wait_for_first=False):
+            if wait_for_first:
+                self.assertTrue(checking.wait(5), "First reservation did not reach its check")
             try:
                 self.use(CHAT, SessionBudget())
                 return 1
             except DemoLimitError:
                 return 0
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            self.assertEqual(sum(pool.map(attempt, range(8))),1)
-        self.assertEqual(self.budget.remaining(self.session)[0],0)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(attempt)
+            second = pool.submit(attempt, True)
+            self.assertEqual(first.result(timeout=10) + second.result(timeout=10), 1)
+        self.assertEqual(self.budget.remaining(self.session)[0], 0)
+
     def test_guard_counts_real_endpoint_attempts(self):
         requests = []
         def transport(req):
