@@ -17,6 +17,6 @@
 
 Official: https://www.sarvam.ai/year-end-hackathon/faq
 
-## v2 optional health check
-Expand the API health check, provide consent and run it before recording the demo.
+## Optional health check (personal key only)
+Select local analysis / own key, expand the API health check, provide consent and run it before recording the demo. If public demo access is explicitly enabled, show the limited guest mode and visible quota without displaying any credential. Never show the app Secrets settings in the recording.
 Show the three clean pass/fail statuses from your actual local session, not mocked automated results. If any are failed/blocked, address the issue or disclose it. The synthetic audio round trip verifies connectivity and response handling, not human speech recognition accuracy.
